@@ -1,0 +1,6 @@
+{
+  "name": "Apex Metro",
+  "description": "Open-world 3D urban driving and exploration game built with OpenGL ES 3.0, Jetpack Compose, Firebase cloud saves, leaderboards, live multiplayer presence, and offline play.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

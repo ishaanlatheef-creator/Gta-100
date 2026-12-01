@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player cloud save, garage unlocks, achievements, and graphics/language preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID of the player." },
+        "driverName": { "type": "string", "description": "Player display handle (1-32 chars)." },
+        "selectedCarId": { "type": "string", "enum": ["apex_gt", "volt_ev", "phantom_rs", "titan_suv"] },
+        "credits": { "type": "integer", "description": "In-game career credits." },
+        "bestScore": { "type": "integer", "description": "All-time best single-run score." },
+        "topSpeedKmh": { "type": "integer", "description": "Fastest recorded speed in km/h." },
+        "totalDriftMeters": { "type": "integer", "description": "Cumulative drift distance in meters." },
+        "totalCheckpoints": { "type": "integer", "description": "Cumulative checkpoints cleared." },
+        "graphicsMode": { "type": "string", "enum": ["BATTERY", "BALANCED", "ULTRA"] },
+        "languageCode": { "type": "string", "enum": ["en", "es", "fr", "ja"] },
+        "unlockedCars": { "type": "array", "description": "Bounded list of unlocked vehicle IDs." },
+        "unlockedAchievements": { "type": "array", "description": "Bounded list of unlocked achievement IDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "driverName",
+        "selectedCarId",
+        "credits",
+        "bestScore",
+        "topSpeedKmh",
+        "totalDriftMeters",
+        "totalCheckpoints",
+        "graphicsMode",
+        "languageCode",
+        "unlockedCars",
+        "unlockedAchievements",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public global leaderboard entry keyed by userId without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "driverName": { "type": "string" },
+        "carId": { "type": "string", "enum": ["apex_gt", "volt_ev", "phantom_rs", "titan_suv"] },
+        "bestScore": { "type": "integer" },
+        "topSpeedKmh": { "type": "integer" },
+        "totalDriftMeters": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "driverName",
+        "carId",
+        "bestScore",
+        "topSpeedKmh",
+        "totalDriftMeters",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Open-world multiplayer district lobby.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "title": { "type": "string" },
+        "district": { "type": "string", "enum": ["DOWNTOWN", "HARBOR", "HIGHWAY"] },
+        "active": { "type": "boolean" },
+        "maxPlayers": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "title", "district", "active", "maxPlayers", "createdAt", "updatedAt"]
+    },
+    "PlayerTelemetry": {
+      "title": "PlayerTelemetry",
+      "description": "Real-time multiplayer vehicle position, heading, speed, and radio callout.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "driverName": { "type": "string" },
+        "carId": { "type": "string", "enum": ["apex_gt", "volt_ev", "phantom_rs", "titan_suv"] },
+        "posX": { "type": "number" },
+        "posZ": { "type": "number" },
+        "headingRad": { "type": "number" },
+        "speedKmh": { "type": "number" },
+        "callout": { "type": "string" },
+        "sessionActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "driverName",
+        "carId",
+        "posX",
+        "posZ",
+        "headingRad",
+        "speedKmh",
+        "callout",
+        "sessionActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user cloud save profile."
+    },
+    "/leaderboards/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global leaderboard scores keyed by userId."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Active open-world multiplayer district sessions."
+    },
+    "/sessions/{sessionId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerTelemetry" },
+      "description": "Real-time vehicle telemetry for players inside a session."
+    }
+  }
+}

@@ -1,0 +1,237 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCarId(carId) {
+      return carId is string && carId in ['apex_gt', 'volt_ev', 'phantom_rs', 'titan_suv'];
+    }
+
+    function isValidGraphicsMode(mode) {
+      return mode is string && mode in ['BATTERY', 'BALANCED', 'ULTRA'];
+    }
+
+    function isValidLanguageCode(lang) {
+      return lang is string && lang in ['en', 'es', 'fr', 'ja'];
+    }
+
+    function isValidDistrict(district) {
+      return district is string && district in ['DOWNTOWN', 'HARBOR', 'HIGHWAY'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 32 &&
+             isValidCarId(data.selectedCarId) &&
+             data.credits is int && data.credits >= 0 && data.credits <= 100000000 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100000000 &&
+             data.topSpeedKmh is int && data.topSpeedKmh >= 0 && data.topSpeedKmh <= 500 &&
+             data.totalDriftMeters is int && data.totalDriftMeters >= 0 && data.totalDriftMeters <= 100000000 &&
+             data.totalCheckpoints is int && data.totalCheckpoints >= 0 && data.totalCheckpoints <= 1000000 &&
+             isValidGraphicsMode(data.graphicsMode) &&
+             isValidLanguageCode(data.languageCode) &&
+             data.unlockedCars is list && data.unlockedCars.size() >= 1 && data.unlockedCars.size() <= 10 &&
+             data.unlockedCars[0] is string &&
+             data.unlockedAchievements is list && data.unlockedAchievements.size() <= 20 &&
+             (data.unlockedAchievements.size() == 0 || data.unlockedAchievements[0] is string);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 32 &&
+             isValidCarId(data.carId) &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100000000 &&
+             data.topSpeedKmh is int && data.topSpeedKmh >= 0 && data.topSpeedKmh <= 500 &&
+             data.totalDriftMeters is int && data.totalDriftMeters >= 0 && data.totalDriftMeters <= 100000000 &&
+             data.published is bool;
+    }
+
+    function isValidSession(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+             isValidDistrict(data.district) &&
+             data.active is bool &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 16;
+    }
+
+    function isValidPlayerTelemetry(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 32 &&
+             isValidCarId(data.carId) &&
+             (data.posX is number) && data.posX >= -2000 && data.posX <= 2000 &&
+             (data.posZ is number) && data.posZ >= -2000 && data.posZ <= 2000 &&
+             (data.headingRad is number) && data.headingRad >= -10 && data.headingRad <= 10 &&
+             (data.speedKmh is number) && data.speedKmh >= 0 && data.speedKmh <= 500 &&
+             data.callout is string && data.callout.size() <= 40 &&
+             data.sessionActive is bool;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'driverName', 'selectedCarId', 'credits', 'bestScore',
+                         'topSpeedKmh', 'totalDriftMeters', 'totalCheckpoints', 'graphicsMode',
+                         'languageCode', 'unlockedCars', 'unlockedAchievements', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'driverName', 'selectedCarId', 'credits', 'bestScore',
+                         'topSpeedKmh', 'totalDriftMeters', 'totalCheckpoints', 'graphicsMode',
+                         'languageCode', 'unlockedCars', 'unlockedAchievements', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'driverName', 'selectedCarId', 'credits', 'bestScore', 'topSpeedKmh',
+                         'totalDriftMeters', 'totalCheckpoints', 'graphicsMode', 'languageCode',
+                         'unlockedCars', 'unlockedAchievements', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /leaderboards/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) &&
+                    (existing().published == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && existing().published == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       entryId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'driverName', 'carId', 'bestScore', 'topSpeedKmh',
+                         'totalDriftMeters', 'published', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'driverName', 'carId', 'bestScore', 'topSpeedKmh',
+                         'totalDriftMeters', 'published', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       entryId == request.auth.uid &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'driverName', 'carId', 'bestScore', 'topSpeedKmh',
+                         'totalDriftMeters', 'published', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(entryId) &&
+                       entryId == request.auth.uid &&
+                       existing().userId == request.auth.uid;
+    }
+
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) &&
+                    (existing().active == true || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() && existing().active == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'hostId', 'title', 'district', 'active', 'maxPlayers', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostId', 'title', 'district', 'active', 'maxPlayers', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidSession(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       isValidSession(incoming()) &&
+                       existing().hostId == request.auth.uid &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'district', 'active', 'maxPlayers', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().hostId == request.auth.uid;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(playerId) &&
+                      (existing().sessionActive == true || existing().userId == request.auth.uid);
+        allow list: if isSignedIn() && existing().sessionActive == true;
+
+        allow create: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidId(playerId) &&
+                         playerId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'driverName', 'carId', 'posX', 'posZ',
+                           'headingRad', 'speedKmh', 'callout', 'sessionActive', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'driverName', 'carId', 'posX', 'posZ',
+                           'headingRad', 'speedKmh', 'callout', 'sessionActive', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidPlayerTelemetry(incoming()) &&
+                         exists(/databases/$(database)/documents/sessions/$(sessionId)) &&
+                         get(/databases/$(database)/documents/sessions/$(sessionId)).data.active == true;
+
+        allow update: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidId(playerId) &&
+                         isValidPlayerTelemetry(incoming()) &&
+                         playerId == request.auth.uid &&
+                         existing().userId == request.auth.uid &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'driverName', 'carId', 'posX', 'posZ', 'headingRad',
+                           'speedKmh', 'callout', 'sessionActive', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(sessionId) && isValidId(playerId) &&
+                         playerId == request.auth.uid &&
+                         existing().userId == request.auth.uid;
+      }
+    }
+  }
+}
